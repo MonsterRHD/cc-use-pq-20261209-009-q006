@@ -100,13 +100,43 @@ function checkCertificates(data) {
   }
 }
 
+function checkRevocations(data) {
+  for (const [lotId, record] of Object.entries(data.revocations)) {
+    const lot = data.lots[lotId];
+    check(lot && record.id === lotId, '撤销登记缺少对应采购凭证');
+    check(record.park === lot.park && record.day === lot.day, '撤销登记归属不一致');
+    check(Array.isArray(record.revisions) && record.revisions.length, '撤销登记缺少版本');
+    let previousHours = null;
+    let version = 0;
+    for (const revision of record.revisions) {
+      check(revision.version === version + 1, '撤销版本断链');
+      version = revision.version;
+      check(roles[revision.actor] === 'purchase', '撤销经办岗位不符');
+      note(revision.note, '撤销说明', 240);
+      timestamp(revision.at);
+      check(Array.isArray(revision.hours) && revision.hours.length, '撤销小时为空');
+      const seen = new Set();
+      for (const hour of revision.hours) {
+        count(hour, '撤销小时', 0, 23);
+        check(!seen.has(hour), '撤销小时重复');
+        seen.add(hour);
+      }
+      if (previousHours) {
+        for (const hour of revision.hours) check(previousHours.has(hour), '补充说明超出已登记撤销范围');
+      }
+      previousHours = seen;
+    }
+  }
+}
+
 export function validateLedger(data) {
   check(record(data) && data.schema === 1, '无法识别的账本版本');
-  for (const key of ['readings', 'lots', 'certificates', 'operations']) {
+  for (const key of ['readings', 'lots', 'certificates', 'operations', 'revocations']) {
     check(record(data[key]), '无效集合 ' + key);
   }
   checkReadings(data.readings);
   checkLots(data.lots);
+  checkRevocations(data);
   checkCertificates(data);
   const sequence = count(data.sequence, '写入序号', 0, Number.MAX_SAFE_INTEGER);
   const receipts = new Set();

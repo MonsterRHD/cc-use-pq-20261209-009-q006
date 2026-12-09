@@ -1,14 +1,17 @@
 import { parkBalances } from './reconcile.js';
-import { h2, paragraph, table, kwh, edit, noteField, textField, selectField, parseHours, disclosure, hourLabel } from './dom.js';
+import { h2, paragraph, table, kwh, edit, noteField, textField, selectField, parseHours, disclosure, hourLabel, node } from './dom.js';
 
 export async function render({ scope, catalog, read, write, report }) {
   const [lots, reconciliation] = await Promise.all([read('purchases'), read('reconciliation')]);
-  const balances = table(['采购凭证', '电源类别', '供应方', '采购量', '已核证', '可用'], lots.map(lot => [
-    lot.id, catalog.kinds[lot.kind], lot.supplier, kwh(lot.purchased), kwh(lot.used), kwh(lot.available),
+  const balances = table(['采购凭证', '电源类别', '供应方', '采购量', '已核证', '已撤销', '可用'], lots.map(lot => [
+    lot.id, catalog.kinds[lot.kind], lot.supplier, kwh(lot.purchased), kwh(lot.occupiedTotal),
+    lot.revokedTotal ? kwh(lot.revokedTotal) : '—', kwh(lot.available),
   ]), '采购凭证余额');
   const details = lots.map(lot => disclosure(lot.id + ' 小时余额', [
-    table(['小时', '采购量', '可用'], lot.amount.map((quantity, hour) => [
-      hourLabel(hour), kwh(quantity), kwh(lot.remain[hour]),
+    table(['小时', '采购量', '撤销量', '可用'], lot.amount.map((quantity, hour) => [
+      hourLabel(hour), kwh(quantity),
+      lot.revoked[hour] ? node('span', { class: 'tag tag-revoked', 'data-revoked-hour': hour, 'data-revoked-lot': lot.id }, [kwh(lot.revoked[hour])]) : '—',
+      kwh(lot.remain[hour]),
     ]), lot.id + ' 小时余额'),
   ]));
   const form = edit('收录采购', [

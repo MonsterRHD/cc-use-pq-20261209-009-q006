@@ -154,6 +154,50 @@ form.edit {
   padding: .05rem .4rem;
 }
 
+.tag-revoked,
+.tag-pending,
+.tag[data-state="affected"] {
+  background: #f7d9d6;
+  color: #8c1d24;
+  border: 1px solid #c4545c;
+  font-weight: 600;
+}
+
+.tag-ok {
+  background: #e2f0e7;
+  color: #0d4635;
+}
+
+.tag-replaced {
+  background: #e6e9f2;
+  color: #33406b;
+}
+
+.tag-cancelled {
+  background: #ececec;
+  color: #555;
+}
+
+button.tag-revoked {
+  cursor: pointer;
+  font: inherit;
+}
+
+.revoked-mark {
+  color: #981c22;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.source-lines {
+  display: grid;
+  gap: .15rem;
+}
+
+.case-card {
+  border-top: 3px solid #c4545c;
+}
+
 .stacked {
   display: grid;
   gap: .8rem;
@@ -166,6 +210,10 @@ pre {
   padding-left: 1rem;
 }
 
+[data-revocation-detail] .stacked {
+  gap: .6rem;
+}
+
 @media (max-width: 42rem) {
   main, section {
     padding: .65rem;
@@ -175,5 +223,8 @@ pre {
   }
   #scope label {
     flex: 1 1 9rem;
+  }
+  nav#actions button {
+    flex: 1 1 auto;
   }
 }

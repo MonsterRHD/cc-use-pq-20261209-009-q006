@@ -5,7 +5,7 @@ import { validateLedger } from './validate.js';
 import { code, demand } from '../meters/rules.js';
 
 export function emptyLedger() {
-  return { schema: 1, sequence: 0, readings: {}, lots: {}, certificates: {}, operations: {} };
+  return { schema: 1, sequence: 0, readings: {}, lots: {}, certificates: {}, operations: {}, revocations: {} };
 }
 
 function stable(value) {
@@ -61,6 +61,7 @@ export async function openLedger(file, { bootstrap = () => {}, clock = () => new
     await lock.writeFile(String(process.pid));
     try {
       state = JSON.parse(await readFile(location, 'utf8'));
+      if (!state.revocations) state.revocations = {};
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       state = emptyLedger();

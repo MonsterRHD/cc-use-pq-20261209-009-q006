@@ -17,14 +17,26 @@ export async function render({ read, write, report }) {
   };
 
   const describe = version => load(async () => {
-    const { packet, state } = await read('certificate', { version });
-    const allocations = table(['小时', '采购凭证', '核证电量'], packet.allocations.map(row => [
+    const { packet, state, revocation, latest } = await read('certificate', { version });
+    const revokedKeys = new Set((revocation?.hours ?? []).map(row => row.lot + '/' + row.hour));
+    const allocations = table(['小时', '采购凭证', '核证电量', '当前资格'], packet.allocations.map(row => [
       hourLabel(row.hour), row.lot, kwh(row.kwh),
+      revokedKeys.has(row.lot + '/' + row.hour)
+        ? node('span', { class: 'tag tag-revoked', 'data-state': 'affected',
+            'data-revoked-hour': row.hour, 'data-revoked-lot': row.lot }, ['该小时已撤销'])
+        : node('span', { class: 'tag tag-ok' }, ['合格']),
     ]), '凭证分时份额');
+    const revocationLine = revocation?.affected
+      ? paragraph('按当前撤销登记，本版有 ' + revocation.hours.length + ' 个小时份额（' +
+          kwh(revocation.kwh) + '）引用已失效小时；' +
+          (state === 'replaced' ? '该版已由第 ' + latest + ' 版接替，原始签法仍保留。' : '当前状态为待替代办理。'),
+        { 'data-history-revocation': 'pending' })
+      : null;
     return [
       paragraph('第 ' + version + ' 版 · ' + states[state] + ' · 冻结计量凭据 ' + packet.reading.document,
         { 'data-certificate-version': version }),
       paragraph(packet.note),
+      revocationLine,
       allocations,
     ];
   });

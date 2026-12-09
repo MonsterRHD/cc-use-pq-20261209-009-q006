@@ -1,6 +1,7 @@
 import { customers,date,count,demand,from,note,sum } from '../meters/rules.js';
 import { readingOf } from '../meters/readings.js';
 import { currentPlan } from '../matching/allocate.js';
+import { packetRevocation } from '../matching/revocation.js';
 
 const identity=(account,day)=>account+'/'+day;
 
@@ -52,7 +53,7 @@ export function certificate(data,account,day,version=null) {
   const expected=readingOf(data,account,day);
   const state=current.version!==latest.version?'replaced':
     current.status==='cancelled'?'cancelled':expected?.revision===current.reading.revision?'current':'review';
-  return {packet:current,state,latest:latest.version};
+  return {packet:current,state,latest:latest.version,revocation:packetRevocation(data,current)};
 }
 
 export function historyOf(data,account,day) {

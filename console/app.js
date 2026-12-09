@@ -1,10 +1,11 @@
 import { read, write } from './client.js';
-import { options, table, paragraph, states, kwh, node } from './dom.js';
+import { options, table, paragraph, states, kwh, node, button } from './dom.js';
 
 const views = {
   preview: () => import('./preview.js'),
   meter: () => import('./meter.js'),
   purchase: () => import('./purchase.js'),
+  revocation: () => import('./revocation.js'),
   history: () => import('./history.js'),
   trace: () => import('./trace.js'),
 };
@@ -32,6 +33,21 @@ function report(text, error = false) {
 function getScope() {
   const { account, day, kind } = Object.fromEntries(new FormData(form));
   return { account, day, kind, park: catalog.customers[account].park };
+}
+
+function navigate(view, patch = {}) {
+  if (!views[view]) return;
+  for (const [key, value] of Object.entries(patch)) {
+    const field = form.elements.namedItem(key);
+    if (field && value !== undefined && value !== null) field.value = String(value);
+  }
+  selection = getScope();
+  active = view;
+  report('');
+  for (const button of actions.querySelectorAll('button[data-view]')) {
+    button.setAttribute('aria-current', String(button.dataset.view === view));
+  }
+  refresh();
 }
 
 function refresh() {
@@ -76,11 +92,16 @@ function refresh() {
     ]), '园区用电计量'));
     if (current) {
       const hint = current.state === 'review' ? '，原凭证份额继续占用，等待经办复核。' : '。';
-      showStatus.replaceChildren(
+      const statusChildren = [
         node('span', { class: 'tag', 'data-state': current.state }, [states[current.state]]),
-        paragraph('第 ' + current.packet.version + ' 版，覆盖 ' + kwh(current.packet.covered) +
-          '，凭据 ' + current.packet.reading.document + hint),
-      );
+      ];
+      if (current.packet.status === 'issued' && current.revocation?.affected) {
+        statusChildren.push(button('撤销影响 ' + kwh(current.revocation.kwh),
+          () => navigate('revocation'), { class: 'tag tag-revoked', 'data-state': 'affected' }));
+      }
+      statusChildren.push(paragraph('第 ' + current.packet.version + ' 版，覆盖 ' + kwh(current.packet.covered) +
+        '，凭据 ' + current.packet.reading.document + hint));
+      showStatus.replaceChildren(...statusChildren);
     } else {
       showStatus.replaceChildren(paragraph('该客户当日尚未签发。'));
     }
@@ -96,7 +117,7 @@ function refresh() {
   const selectedView = active;
   pane.setAttribute('aria-busy', 'true');
   views[selectedView]().then(module => module.render({
-    catalog, scope, read: scopedRead, write: scopedWrite, report: showError, signal,
+    catalog, scope, read: scopedRead, write: scopedWrite, report: showError, signal, navigate,
   })).then(content => {
     if (!isCurrent()) return;
     pane.replaceChildren(...content);
@@ -128,12 +149,7 @@ try {
   actions.addEventListener('click', event => {
     const view = event.target.closest('button')?.dataset.view;
     if (!view) return;
-    active = view;
-    report('');
-    for (const button of actions.querySelectorAll('button')) {
-      button.setAttribute('aria-current', String(button.dataset.view === view));
-    }
-    refresh();
+    navigate(view);
   });
   refresh();
   performance.mark('desk:shell:bound');

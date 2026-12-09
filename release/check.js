@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { build } from './build.js';
 import { observe, openChromium } from './profile.js';
 import { start } from '../server.js';
+import { revocationDay } from './routes.js';
 
 export async function showView(page, name) {
   await page.locator('button[data-view="' + name + '"]').click();
@@ -86,6 +87,9 @@ export async function acceptance() {
   const split = await runProfile({ mode: 'split', profile: 'desk', scenario: workingDay });
   const full = await runProfile({ mode: 'full', profile: 'desk', scenario: workingDay });
   const constrained = await runProfile({ mode: 'split', profile: 'constrained', scenario: previousDay });
+  const constrainedRevocation = await runProfile({
+    mode: 'split', profile: 'constrained', scenario: revocationDay,
+  });
   assert.match(split.initialState, /待复核/);
   assert.deepEqual(split.business, full.business);
   assert.ok(split.initial.encodedBodyBytes < full.initial.encodedBodyBytes);
@@ -95,7 +99,14 @@ export async function acceptance() {
   assert.ok(constrained.initial.encodedBodyBytes > 0);
   assert.ok(constrained.interaction.encodedBodyBytes > 0);
   assert.ok(constrained.marks['desk:trace:ready'] > constrained.marks['desk:shell:bound']);
-  return { split, full, constrained };
+  // 普通服务日凭证摘要可读前，冷缓存只加载入口脚本，响应体不得超过 10 KiB。
+  assert.ok(constrained.initial.encodedBodyBytes <= 10 * 1024,
+    '窄屏冷缓存入口脚本 ' + constrained.initial.encodedBodyBytes + ' 字节超过 10 KiB');
+  assert.ok(constrainedRevocation.initial.encodedBodyBytes <= 10 * 1024);
+  assert.equal(constrainedRevocation.business.replacedVersion, 2);
+  assert.deepEqual(constrainedRevocation.business.narrowedHours, [12]);
+  assert.equal(constrainedRevocation.business.affectedKwh, 135);
+  return { split, full, constrained, constrainedRevocation };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

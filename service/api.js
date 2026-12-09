@@ -4,6 +4,7 @@ import { purchaseBalances, registerLot } from '../matching/purchase.js';
 import { reconcile } from '../matching/reconcile.js';
 import { currentPlan } from '../matching/allocate.js';
 import { cancel, certificate, compare, historyOf, issue } from '../attest/certificates.js';
+import { affectedCertificates, registerRevocation, revocationBoard, revocationDetail } from '../matching/revocation.js';
 import { sampleDay, samplePreviousDay } from './sample.js';
 
 const limit = 64 * 1024;
@@ -52,6 +53,10 @@ const reads = {
   '/api/certificate-history': (data, q) => historyOf(data, q.account, q.day),
   '/api/certificate': (data, q, params) => certificate(data, q.account, q.day, optionalInt(params, 'version')),
   '/api/compare': (data, q, params) => compare(data, q.account, q.day, optionalInt(params, 'first'), optionalInt(params, 'last')),
+  '/api/revocations': (data, q) => revocationBoard(data, q.park, q.day),
+  '/api/revocation': (data, q) => revocationDetail(data, q.lot, q.day),
+  '/api/revocation-impact': (data, q) => affectedCertificates(data, q.park, q.day, q.lot || null),
+  '/api/revoke': (data, q) => revocationBoard(data, q.park, q.day),
 };
 
 const writes = {
@@ -59,6 +64,9 @@ const writes = {
   '/api/purchases': ['purchase', registerLot],
   '/api/certificate': ['certifier', issue],
   '/api/cancel': ['certifier', cancel],
+  '/api/revocations': ['purchase', registerRevocation],
+  '/api/revocation': ['purchase', registerRevocation],
+  '/api/revoke': ['purchase', registerRevocation],
 };
 
 export function sendJson(response, status, value) {
